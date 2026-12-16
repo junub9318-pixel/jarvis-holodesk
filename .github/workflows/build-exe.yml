@@ -36,3 +36,34 @@ jobs:
           --name JarvisHoloDesk-Bridge
           --hidden-import psutil
           jarvis_pc.py
+
+      - name: Smoke test the bridge
+        shell: pwsh
+        run: |
+          $exe = "pc_agent\dist\JarvisHoloDesk-Bridge.exe"
+          if (-not (Test-Path $exe)) { throw "EXE was not built: $exe" }
+          $proc = Start-Process -FilePath $exe -ArgumentList "--no-browser" -PassThru
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 20; $i++) {
+              Start-Sleep -Milliseconds 500
+              try {
+                $health = Invoke-RestMethod -Uri "http://127.0.0.1:8765/health" -TimeoutSec 2
+                if ($health.ok -eq $true) { $ok = $true; break }
+              } catch { }
+            }
+            if (-not $ok) { throw "Bridge did not answer /health within 10 seconds" }
+            $stats = Invoke-RestMethod -Uri "http://127.0.0.1:8765/stats" -TimeoutSec 3
+            if ($stats.ok -ne $true) { throw "Bridge /stats did not return ok" }
+            Write-Host "Bridge health OK · host=$($stats.hostname) · cpu=$($stats.cpu_percent)%"
+          } finally {
+            & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null
+          }
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JarvisHoloDesk-Bridge-windows
+          path: pc_agent/dist/JarvisHoloDesk-Bridge.exe
+          if-no-files-found: error
+          retention-days: 90
