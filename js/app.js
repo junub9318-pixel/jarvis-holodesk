@@ -697,9 +697,9 @@ async function combineObjects() {
     setScanningUI(false);
     setTicker(`SYNTHESIS COMPLETE · ${synthesis.productName} — ${synthesis.tagline}`);
 
-    let speech = `Yes, sir. ${josa(first.name, '와/과')} ${josa(second.name, '을/를')} 결합한 "${synthesis.productName}" 콘셉트를 완성했습니다. ${synthesis.tagline}. 상세 내용은 OBJECT ANALYSIS 패널에서 확인하실 수 있습니다.`;
+    let speech = `Yes, sir. ${josa(first.name, '과/와')} ${josa(second.name, '을/를')} 결합한 "${synthesis.productName}" 콘셉트를 완성했습니다. ${synthesis.tagline}. 상세 내용은 OBJECT ANALYSIS 패널에서 확인하실 수 있습니다.`;
     if (synthesis.source === 'offline') {
-      speech = `Yes, sir. ${josa(first.name, '와/과')} ${josa(second.name, '을/를')} 결합한 "${synthesis.productName}" 콘셉트를 내장 조합 엔진으로 구상했습니다. ${synthesis.tagline}. Gemini 키를 연결하면 더 정교한 AI 제안을 받을 수 있습니다.`;
+      speech = `Yes, sir. ${josa(first.name, '과/와')} ${josa(second.name, '을/를')} 결합한 "${synthesis.productName}" 콘셉트를 내장 조합 엔진으로 구상했습니다. ${synthesis.tagline}. Gemini 키를 연결하면 더 정교한 AI 제안을 받을 수 있습니다.`;
       if (synthesis.aiError) showToast(`AI 연결 실패로 내장 조합 엔진을 사용했습니다 · ${synthesis.aiError}`, 'warn', 5000);
     }
     jarvisSay(speech);

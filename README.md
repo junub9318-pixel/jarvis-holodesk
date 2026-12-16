@@ -156,7 +156,16 @@ jarvis-holodesk/
 │   ├── jarvis_pc.py            # 로컬 브리지 (stdlib http.server + psutil)
 │   ├── start_jarvis.bat        # 윈도우 Python 런처 (psutil 자동 설치)
 │   └── requirements.txt
+├── tests/
+│   ├── ai.test.mjs             # Gemini/Groq 요청·폴백·정규화 (fetch 모의)
+│   ├── hand.test.mjs           # 손 랜드마크 좌표 매핑·핀치 히스테리시스
+│   └── bridge.test.mjs         # 로컬 브리지 프로토콜 클라이언트
 └── .github/workflows/build-exe.yml   # Windows EXE 빌드 + 스모크 테스트
+```
+
+로컬 테스트(Node.js 18+):
+```bash
+node tests/ai.test.mjs && node tests/hand.test.mjs && node tests/bridge.test.mjs
 ```
 
 ### 기술 메모
