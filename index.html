@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#030a12" />
+  <meta name="description" content="J.A.R.V.I.S. HOLODESK — 웹캠 손 추적, 사물 스캔, 3D 홀로그램, PC 브리지가 결합된 AI 홀로데스크." />
+  <title>J.A.R.V.I.S. · HOLODESK</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800&family=Rajdhani:wght@400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script>
+    // Captures unexpected runtime errors for the in-app diagnostic readout.
+    window.__jarvisErrors = [];
+    window.addEventListener('error', function (e) {
+      window.__jarvisErrors.push({ type: 'error', message: e.message || String(e.error || 'unknown'), at: Date.now() });
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      window.__jarvisErrors.push({ type: 'unhandledrejection', message: String(e.reason && e.reason.message || e.reason || 'unknown'), at: Date.now() });
+    });
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- ambient layers -->
+    <div class="ambient ambient-grid" aria-hidden="true"></div>
+    <div class="ambient ambient-glow" aria-hidden="true"></div>
+    <div class="ambient ambient-scanlines" aria-hidden="true"></div>
+    <div class="ambient ambient-noise" aria-hidden="true"></div>
+
+    <!-- ───────────────────────── TOP BAR ───────────────────────── -->
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="reactor-logo" aria-hidden="true">
+          <svg viewBox="0 0 64 64" role="img">
+            <defs>
+              <radialGradient id="reactorCore" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="38%" stop-color="#8ff8ff"/>
+                <stop offset="75%" stop-color="#00e5ff"/>
+                <stop offset="100%" stop-color="#007a95"/>
+              </radialGradient>
+            </defs>
+            <circle cx="32" cy="32" r="29" fill="none" stroke="#00e5ff" stroke-opacity=".25" stroke-width="1" stroke-dasharray="3 5"/>
+            <circle cx="32" cy="32" r="23" fill="none" stroke="#00e5ff" stroke-opacity=".55" stroke-width="1.4"/>
+            <g stroke="#59f2ff" stroke-width="2.2" stroke-linecap="round" opacity=".9">
+              <path d="M32 10v8"/><path d="M32 46v8"/><path d="M10 32h8"/><path d="M46 32h8"/>
+              <path d="M16.5 16.5l5.6 5.6"/><path d="M41.9 41.9l5.6 5.6"/><path d="M47.5 16.5l-5.6 5.6"/><path d="M22.1 41.9l-5.6 5.6"/>
+            </g>
+            <circle cx="32" cy="32" r="14" fill="url(#reactorCore)" opacity=".95"/>
+            <circle cx="32" cy="32" r="18.5" fill="none" stroke="#b8fbff" stroke-opacity=".6" stroke-width="1"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-line">
+            <h1 class="brand-title">J.A.R.V.I.S.</h1>
+            <span class="brand-tag">MK VII</span>
+          </div>
+          <p class="brand-sub">HOLODESK <span class="slash">//</span> AUGMENTED INTELLIGENCE INTERFACE</p>
+        </div>
+      </div>
+
+      <div class="top-status">
+        <div class="status-pill" id="onlinePill">
+          <span class="pulse-dot"></span>
+          <span id="onlinePillText">SYSTEM ONLINE</span>
+        </div>
+        <div class="status-divider"></div>
+        <div class="status-pill subtle" id="bridgeHeaderStatus">
+          <span class="mini-dot"></span>
+          <span id="bridgeHeaderText">WEB ONLY MODE</span>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button class="key-chip" id="keyStatusGemini" type="button" data-open-settings="gemini" title="Gemini API 키 상태">
+          <span class="mini-dot"></span><span>GEMINI</span>
+        </button>
+        <button class="key-chip" id="keyStatusGroq" type="button" data-open-settings="groq" title="Groq API 키 상태">
+          <span class="mini-dot"></span><span>GROQ</span>
+        </button>
+        <div class="clock-block" aria-label="현재 시각">
+          <span id="clockTime">--:--:--</span>
+          <span id="clockDate">----.--.--</span>
+        </div>
+        <button class="icon-btn" id="layoutResetBtn" type="button" title="패널 위치 초기화" aria-label="패널 위치 초기화">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-btn settings-icon" id="settingsBtn" type="button" title="설정" aria-label="설정 열기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm8.2 4.6v-1.6l-2.1-.6a7.7 7.7 0 0 0-.7-1.7l1-1.9-1.1-1.1-1.9 1a7.7 7.7 0 0 0-1.7-.7L13 4.1h-2l-.6 2.1a7.7 7.7 0 0 0-1.7.7l-1.9-1-1.1 1.1 1 1.9a7.7 7.7 0 0 0-.7 1.7l-2.1.6v1.6l2.1.6c.2.6.4 1.2.7 1.7l-1 1.9 1.1 1.1 1.9-1c.5.3 1.1.5 1.7.7l.6 2.1h2l.6-2.1c.6-.2 1.2-.4 1.7-.7l1.9 1 1.1-1.1-1-1.9c.3-.5.5-1.1.7-1.7l2.1-.6Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ───────────────────────── MAIN HUD ───────────────────────── -->
+    <main class="dashboard">
+      <!-- LEFT COLUMN -->
+      <aside class="left-col" aria-label="시스템 상태">
+        <section class="hud-panel vitals-panel">
+          <div class="panel-heading">
+            <div class="heading-left">
+              <span class="heading-mark"></span>
+              <h2>SYSTEM VITALS</h2>
+            </div>
+            <span class="panel-code" id="vitalsMode">LOCAL // --</span>
+          </div>
+
+          <div class="vital-row">
+            <div class="vital-label"><span>CPU</span><span class="vital-value" id="cpuValue">--<small>%</small></span></div>
+            <div class="bar-track"><div class="bar-fill" id="cpuBar"></div></div>
+          </div>
+          <div class="vital-row">
+            <div class="vital-label"><span>MEMORY</span><span class="vital-value" id="ramValue">--<small>%</small></span></div>
+            <div class="bar-track"><div class="bar-fill" id="ramBar"></div></div>
+            <div class="vital-detail" id="ramDetail">WAITING FOR BRIDGE</div>
+          </div>
+          <div class="vital-row">
+            <div class="vital-label"><span>DISK</span><span class="vital-value" id="diskValue">--<small>%</small></span></div>
+            <div class="bar-track"><div class="bar-fill" id="diskBar"></div></div>
+            <div class="vital-detail" id="diskDetail">WAITING FOR BRIDGE</div>
+          </div>
+          <div class="vital-row">
+            <div class="vital-label"><span>BATTERY</span><span class="vital-value" id="batteryValue">--<small>%</small></span></div>
+            <div class="bar-track battery-track"><div class="bar-fill" id="batteryBar"></div></div>
+            <div class="vital-detail" id="batteryDetail">NO TELEMETRY</div>
+          </div>
+
+          <div class="spark-wrap" aria-hidden="true">
+            <svg viewBox="0 0 220 34" preserveAspectRatio="none" class="spark-svg">
+              <defs>
+                <linearGradient id="sparkGradient" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stop-color="#00e5ff" stop-opacity=".34"/>
+                  <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path id="cpuSparkFill" class="spark-fill" d="M0 34 L0 28 L220 28 L220 34 Z" />
+              <path id="cpuSparkLine" class="spark-line" d="M0 28 L220 28" />
+              <line x1="0" y1="17" x2="220" y2="17" class="spark-grid"/>
+              <line x1="55" y1="0" x2="55" y2="34" class="spark-grid"/>
+              <line x1="110" y1="0" x2="110" y2="34" class="spark-grid"/>
+              <line x1="165" y1="0" x2="165" y2="34" class="spark-grid"/>
+            </svg>
+            <div class="spark-caption"><span>CPU ACTIVITY</span><span id="hostName">HOST ----</span></div>
+          </div>
+
+          <div class="bridge-row" id="bridgeRow">
+            <span class="status-led" id="bridgeStatusDot"></span>
+            <div class="bridge-copy">
+              <strong id="bridgeStatusText">LOCAL BRIDGE OFFLINE</strong>
+              <span id="bridgeSubText">WEB ONLY MODE · 브리지를 기다리는 중</span>
+            </div>
+            <button class="mini-btn" id="bridgeConnectBtn" type="button">RETRY</button>
+          </div>
+        </section>
+
+        <section class="hud-panel gesture-panel">
+          <div class="panel-heading">
+            <div class="heading-left">
+              <span class="heading-mark"></span>
+              <h2>GESTURE CONTROL</h2>
+            </div>
+            <span class="panel-code" id="handStatusCode">STANDBY</span>
+          </div>
+          <div class="gesture-body">
+            <div class="gesture-orbit" id="gestureOrbit" aria-hidden="true">
+              <span class="orbit-ring ring-a"></span>
+              <span class="orbit-ring ring-b"></span>
+              <span class="pinch-dot"></span>
+              <span class="orbit-label">PINCH</span>
+            </div>
+            <div class="gesture-copy">
+              <div class="gesture-state" id="handStatus">손 추적 대기 중</div>
+              <p>엄지와 검지를 <b>핀치</b>해서 패널을 이동하거나 3D 모델을 회전하세요. 마우스 드래그도 지원됩니다.</p>
+              <div class="gesture-meta">
+                <span class="meta-chip" id="pinchIndicator">PINCH —</span>
+                <span class="meta-chip" id="gestureTarget">TARGET —</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="hud-panel commands-panel">
+          <div class="panel-heading">
+            <div class="heading-left">
+              <span class="heading-mark"></span>
+              <h2>QUICK COMMANDS</h2>
+            </div>
+            <span class="panel-code">VOICE / TEXT</span>
+          </div>
+          <div class="quick-grid">
+            <button class="quick-btn accent" type="button" data-command="스캔해">
+              <span class="quick-icon">◎</span><span>스캔해</span>
+            </button>
+            <button class="quick-btn accent" type="button" data-command="이제 합쳐보자">
+              <span class="quick-icon">⧉</span><span>합쳐보자</span>
+            </button>
+            <button class="quick-btn" type="button" data-command="블렌더 열어줘">
+              <span class="quick-icon">◇</span><span>블렌더 열기</span>
+            </button>
+            <button class="quick-btn" type="button" data-command="유튜브 열어줘">
+              <span class="quick-icon">▶</span><span>유튜브 열기</span>
+            </button>
+            <button class="quick-btn" type="button" data-command="메모장 열어줘">
+              <span class="quick-icon">▤</span><span>메모장 열기</span>
+            </button>
+            <button class="quick-btn" type="button" data-command="도움말">
+              <span class="quick-icon">?</span><span>도움말</span>
+            </button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- CENTER STAGE -->
+      <section class="center-stage hud-panel" id="stage" aria-label="광학 피드와 홀로그램">
+        <div class="stage-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+        <!-- actual webcam -->
+        <video id="cameraVideo" class="camera-video" playsinline muted autoplay></video>
+        <canvas id="handCanvas" class="hand-canvas" aria-hidden="true"></canvas>
+
+        <!-- simulation / standby feed -->
+        <div class="camera-fallback" id="cameraFallback">
+          <div class="sim-radar" aria-hidden="true">
+            <span class="sim-ring r1"></span><span class="sim-ring r2"></span><span class="sim-ring r3"></span>
+            <span class="sim-cross-h"></span><span class="sim-cross-v"></span>
+            <span class="sim-sweep"></span>
+          </div>
+          <svg class="sim-hand" viewBox="0 0 620 520" aria-hidden="true">
+            <defs>
+              <filter id="handGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="3.5" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+              <linearGradient id="handLine" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stop-color="#117cff" stop-opacity=".25"/>
+                <stop offset="100%" stop-color="#7ff7ff" stop-opacity=".95"/>
+              </linearGradient>
+            </defs>
+            <g class="sim-hand-lines" filter="url(#handGlow)" fill="none" stroke="url(#handLine)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M245 485 C255 440 255 415 238 384 C220 355 198 333 184 300 C174 277 186 258 203 267 C224 278 241 311 257 333 C252 290 243 249 221 213 C205 184 211 156 231 162 C251 168 268 211 281 263"/>
+              <path d="M280 265 C271 216 257 170 251 134 C246 101 261 83 280 93 C300 104 306 147 314 193 C318 218 324 243 329 262"/>
+              <path d="M329 258 C332 212 329 162 332 123 C335 90 354 79 371 96 C386 112 380 165 379 208 C379 226 380 244 382 258"/>
+              <path d="M383 259 C392 221 399 181 410 152 C423 121 443 121 454 141 C465 161 446 202 438 237 C433 253 429 264 426 275"/>
+              <path d="M254 340 C276 361 313 384 353 387 C391 390 424 370 443 337 C458 310 462 282 474 253 C485 227 506 231 505 257 C503 290 484 332 479 365 C474 405 452 438 419 460 C391 478 356 488 321 489"/>
+              <path d="M182 299 C168 278 154 264 146 245 C138 226 151 214 165 226"/>
+              <path d="M238 384 C252 389 263 393 274 393"/>
+              <path d="M332 389 C350 396 365 400 380 399"/>
+              <path d="M430 369 C441 373 450 375 459 375"/>
+            </g>
+            <g class="sim-hand-nodes" fill="#9bfbff">
+              <circle cx="162" cy="234" r="5"/><circle cx="226" cy="175" r="5"/><circle cx="270" cy="97" r="5"/>
+              <circle cx="351" cy="92" r="5"/><circle cx="438" cy="135" r="5"/><circle cx="492" cy="239" r="5"/>
+              <circle cx="184" cy="300" r="3.5"/><circle cx="254" cy="340" r="3.5"/><circle cx="353" cy="387" r="3.5"/><circle cx="443" cy="337" r="3.5"/>
+            </g>
+            <g class="sim-scan-arc" fill="none" stroke="#00e5ff" stroke-width="1.2" opacity=".55">
+              <circle cx="310" cy="290" r="190" stroke-dasharray="2 10"><animateTransform attributeName="transform" type="rotate" from="0 310 290" to="360 310 290" dur="26s" repeatCount="indefinite"/></circle>
+              <circle cx="310" cy="290" r="215" stroke-dasharray="1 14"><animateTransform attributeName="transform" type="rotate" from="360 310 290" to="0 310 290" dur="38s" repeatCount="indefinite"/></circle>
+            </g>
+          </svg>
+          <div class="fallback-copy" id="fallbackCopy">
+            <span class="eyebrow">SIMULATION FEED · STANDBY</span>
+            <h3>광학 피드를 연결하세요</h3>
+            <p>웹캠을 켜면 MediaPipe Hands가 손을 추적하고, 핀치 제스처로 홀로그램을 조작할 수 있습니다.</p>
+            <div class="fallback-actions">
+              <button class="cyber-btn primary" id="cameraConnectBtn" type="button">
+                <span class="btn-led"></span> 웹캠 연결
+              </button>
+              <button class="cyber-btn ghost" id="demoScanBtn" type="button">샘플 스캔으로 체험</button>
+            </div>
+            <span class="fallback-note" id="cameraNote">카메라 영상은 이 브라우저 밖으로 나가지 않습니다.</span>
+          </div>
+          <div class="sim-vignette" aria-hidden="true"></div>
+        </div>
+
+        <!-- HUD overlays -->
+        <div class="stage-topline">
+          <div class="feed-title">
+            <span class="rec-dot" id="recDot"></span>
+            <span id="cameraLabel">OPTICAL FEED // SIM</span>
+            <span class="feed-code" id="feedCode">CAM 01 · 1280×720</span>
+          </div>
+          <div class="feed-badges">
+            <span class="hud-badge" id="cameraBadge">NO CAMERA</span>
+            <span class="hud-badge" id="feedHint">STANDBY</span>
+          </div>
+        </div>
+
+        <div class="stage-reticle" id="stageReticle" aria-hidden="true">
+          <span class="reticle-ring"></span><span class="reticle-ring inner"></span>
+          <span class="reticle-dot"></span>
+          <span class="reticle-tick t1"></span><span class="reticle-tick t2"></span>
+          <span class="reticle-tick t3"></span><span class="reticle-tick t4"></span>
+        </div>
+
+        <div class="scan-sweep" id="scanSweep" aria-hidden="true"></div>
+        <div class="scan-status" id="scanStatus" aria-live="polite">
+          <span class="scan-spinner"></span>
+          <span id="scanStatusText">SCANNING OBJECT</span>
+        </div>
+
+        <div class="stage-measure left" aria-hidden="true">
+          <span>Y 00.0</span><span>Y 25.0</span><span>Y 50.0</span><span>Y 75.0</span><span>Y 99.9</span>
+        </div>
+        <div class="stage-footline">
+          <span class="telemetry-item">TRACKING <b id="trackingState">OFFLINE</b></span>
+          <span class="telemetry-item">LANDMARKS <b id="landmarkCount">00</b></span>
+          <span class="telemetry-item">FPS <b id="feedFps">--</b></span>
+          <span class="telemetry-item">DEPTH <b id="depthState">--</b></span>
+          <button class="feed-action" id="cameraDisconnectBtn" type="button">CAM OFF</button>
+        </div>
+
+        <!-- floating hologram viewer -->
+        <div class="holo-view" id="holoPanel" data-draggable="holo">
+          <div class="holo-head panel-drag-handle" data-drag-handle="holo" title="드래그해서 패널 이동">
+            <span class="holo-grip" aria-hidden="true">⠿</span>
+            <span class="holo-title">HOLO PROJECTION</span>
+            <span class="holo-badge">THREE.JS</span>
+            <button class="holo-reset" id="holoResetBtn" type="button" title="3D 시점 초기화" aria-label="3D 시점 초기화">↺</button>
+          </div>
+          <div class="holo-canvas-wrap" id="holoCanvasWrap">
+            <canvas id="holoCanvas" aria-label="3D 홀로그램 뷰어"></canvas>
+            <div class="holo-scanline" aria-hidden="true"></div>
+            <div class="holo-empty" id="holoEmpty">
+              <div class="holo-empty-orbit"><span></span><span></span><span></span></div>
+              <strong>NO PROJECTION</strong>
+              <small>사물을 스캔하면 3D 와이어프레임이 나타납니다</small>
+            </div>
+            <span class="holo-axis ax-x">X</span><span class="holo-axis ax-y">Y</span><span class="holo-axis ax-z">Z</span>
+            <div class="holo-corner hc1"></div><div class="holo-corner hc2"></div><div class="holo-corner hc3"></div><div class="holo-corner hc4"></div>
+          </div>
+          <div class="holo-foot">
+            <span id="modelLabel">AWAITING SCAN</span>
+            <span class="holo-hint" id="holoHint">DRAG TO ROTATE</span>
+          </div>
+        </div>
+
+        <div class="pinch-cursor" id="pinchCursor" aria-hidden="true">
+          <span class="pinch-ring"></span><span class="pinch-label">PINCH</span>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN -->
+      <aside class="right-col" aria-label="사물 분석">
+        <section class="hud-panel analysis-panel" id="analysisPanel" data-draggable="analysis">
+          <div class="panel-heading panel-drag-handle" data-drag-handle="analysis" title="드래그해서 패널 이동">
+            <div class="heading-left">
+              <span class="heading-mark"></span>
+              <h2>OBJECT ANALYSIS</h2>
+            </div>
+            <span class="panel-code" id="analysisStatus">STANDBY</span>
+          </div>
+
+          <div class="analysis-empty" id="analysisEmpty">
+            <div class="empty-schematic" aria-hidden="true">
+              <svg viewBox="0 0 180 130">
+                <g fill="none" stroke="currentColor" stroke-width="1" opacity=".75">
+                  <path d="M90 14 L138 38 L138 91 L90 116 L42 91 L42 38 Z"/>
+                  <path d="M42 38 L90 62 L138 38 M90 62 V116"/>
+                  <path d="M90 14 V62" stroke-dasharray="3 4"/>
+                  <circle cx="90" cy="65" r="38" stroke-dasharray="2 5"/>
+                  <path d="M26 65 h14 M140 65 h14 M90 6 v10 M90 114 v10" />
+                </g>
+                <g fill="#00e5ff">
+                  <circle cx="42" cy="38" r="2.5"/><circle cx="138" cy="38" r="2.5"/><circle cx="90" cy="14" r="2.5"/>
+                  <circle cx="42" cy="91" r="2.5"/><circle cx="138" cy="91" r="2.5"/><circle cx="90" cy="116" r="2.5"/>
+                </g>
+              </svg>
+            </div>
+            <strong>AWAITING OBJECT</strong>
+            <p>사물을 카메라에 비추고 <kbd>스캔해</kbd>라고 말하거나,<br/>아래 버튼으로 샘플을 스캔해 보세요.</p>
+            <div class="empty-actions">
+              <button class="cyber-btn ghost small" id="emptyScanBtn" type="button">스캔 실행</button>
+              <button class="cyber-btn ghost small" id="emptyDemoBtn" type="button">샘플 스캔</button>
+            </div>
+          </div>
+
+          <div class="analysis-content" id="analysisContent" hidden></div>
+
+          <div class="memory-strip">
+            <div class="memory-title"><span>SCAN MEMORY</span><span>LAST 2 OBJECTS</span></div>
+            <div class="memory-slots">
+              <div class="memory-slot empty" id="memorySlotA"><span class="slot-key">A</span><div><strong>—</strong><small>EMPTY SLOT</small></div></div>
+              <div class="memory-slot empty" id="memorySlotB"><span class="slot-key">B</span><div><strong>—</strong><small>EMPTY SLOT</small></div></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- ───────────────────────── COMMAND CONSOLE ───────────────────────── -->
+    <section class="console-bar" aria-label="자비스 대화">
+      <div class="console-panel hud-panel">
+        <div class="console-head">
+          <div class="console-title">
+            <span class="wave-bars" id="voiceBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <span>COMMAND INTERFACE</span>
+            <span class="console-sub">// VOICE WAKE WORD · “자비스” / “Hey Jarvis”</span>
+          </div>
+          <div class="console-controls">
+            <span class="speak-indicator" id="speakIndicator">TTS READY</span>
+            <button class="text-toggle" id="ttsBtn" type="button" aria-pressed="true">VOICE OUT: ON</button>
+          </div>
+        </div>
+        <div class="transcript" id="transcript" aria-live="polite"></div>
+        <form class="command-form" id="commandForm" autocomplete="off">
+          <button class="mic-btn" id="micBtn" type="button" title="음성 듣기 시작/중지" aria-label="음성 듣기 시작 또는 중지" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 0 0 3.5-3.5V6a3.5 3.5 0 1 0-7 0v6a3.5 3.5 0 0 0 3.5 3.5Zm-6-3.8a6 6 0 0 0 12 0M12 17.7V21m-3.5 0h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <span class="mic-ring"></span>
+          </button>
+          <div class="input-wrap">
+            <span class="input-prompt">›</span>
+            <input id="commandInput" type="text" maxlength="500" placeholder="자비스에게 말하세요 — “스캔해”, “이제 합쳐보자”, “블렌더 열어줘”" aria-label="자비스에게 명령 입력" />
+            <span class="input-hint">ENTER ↵</span>
+          </div>
+          <button class="send-btn" id="sendBtn" type="submit">전송 <span>➤</span></button>
+        </form>
+      </div>
+    </section>
+
+    <footer class="ticker" aria-label="시스템 티커">
+      <div class="ticker-left">
+        <span class="ticker-tag">SYS 4.2.1</span>
+        <span class="ticker-sep">//</span>
+        <span id="tickerText">J.A.R.V.I.S. HOLODESK ONLINE · “스캔해”로 사물을 분석하고 “이제 합쳐보자”로 새 아이디어를 만드세요</span>
+      </div>
+      <div class="ticker-right"><span id="tickerClock">20:11:38 KST</span><span class="ticker-sep">//</span><span>MARK VII</span></div>
+    </footer>
+  </div>
+
+  <!-- ───────────────────────── SETTINGS MODAL ───────────────────────── -->
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-head">
+        <div>
+          <span class="modal-eyebrow">SYSTEM CONFIGURATION // 07</span>
+          <h2 id="settingsTitle">API &amp; INTERFACE SETTINGS</h2>
+        </div>
+        <button class="modal-close" id="settingsClose" type="button" aria-label="설정 닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="settings-notice">무료 API 키는 <b>이 브라우저의 localStorage에만</b> 저장되며, GitHub Pages 서버로 전송되지 않습니다. AI 요청은 브라우저에서 Google / Groq로 직접 전송됩니다.</p>
+
+        <div class="key-card">
+          <div class="key-card-head">
+            <div class="key-name"><span class="provider-glyph gemini">G</span><div><strong>GEMINI API KEY</strong><small>텍스트 대화 · 비전 사물 스캔 · 3D 분석</small></div></div>
+            <a class="key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">무료 키 발급 ↗</a>
+          </div>
+          <div class="key-input-row">
+            <input id="geminiKeyInput" type="password" placeholder="AIza..." spellcheck="false" autocomplete="off" aria-label="Gemini API 키" />
+            <button class="field-btn" id="toggleGemini" type="button">SHOW</button>
+            <button class="field-btn test" id="testGeminiBtn" type="button">TEST</button>
+          </div>
+          <div class="test-result" id="testResultGemini">키를 입력하면 연결을 테스트할 수 있습니다.</div>
+        </div>
+
+        <div class="key-card">
+          <div class="key-card-head">
+            <div class="key-name"><span class="provider-glyph groq">Q</span><div><strong>GROQ API KEY</strong><small>빠른 텍스트 대화 폴백</small></div></div>
+            <a class="key-link" href="https://console.groq.com/keys" target="_blank" rel="noopener">무료 키 발급 ↗</a>
+          </div>
+          <div class="key-input-row">
+            <input id="groqKeyInput" type="password" placeholder="gsk_..." spellcheck="false" autocomplete="off" aria-label="Groq API 키" />
+            <button class="field-btn" id="toggleGroq" type="button">SHOW</button>
+            <button class="field-btn test" id="testGroqBtn" type="button">TEST</button>
+          </div>
+          <div class="test-result" id="testResultGroq">키를 입력하면 연결을 테스트할 수 있습니다.</div>
+        </div>
+
+        <div class="settings-row">
+          <div>
+            <strong>VOICE OUTPUT</strong>
+            <small>자비스 응답을 한국어 음성(TTS)으로 읽어줍니다.</small>
+          </div>
+          <label class="switch">
+            <input id="voiceToggle" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="settings-row">
+          <div>
+            <strong>HOW TO GET FREE KEYS</strong>
+            <small>Gemini: Google AI Studio 로그인 → Create API key · Groq: Console → API Keys → Create API Key</small>
+          </div>
+          <span class="free-badge">FREE</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="cyber-btn danger-ghost" id="clearKeysBtn" type="button">키 삭제</button>
+        <div class="modal-foot-right">
+          <button class="cyber-btn ghost" id="settingsCancelBtn" type="button">취소</button>
+          <button class="cyber-btn primary" id="saveSettingsBtn" type="button">설정 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
