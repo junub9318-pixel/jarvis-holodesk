@@ -567,7 +567,7 @@ a:hover { text-decoration: underline; }
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   text-align: center; padding: 10px; pointer-events: none; transition: opacity .25s;
 }
-.holo-view.has-model .holo-empty { opacity: 0; }
+.holo-view.has-model .holo-empty { opacity: 0; visibility: hidden; }
 .holo-empty-orbit { width: 58px; height: 58px; position: relative; margin-bottom: 4px; }
 .holo-empty-orbit span { position: absolute; border-radius: 50%; border: 1px solid rgba(0, 229, 255, .38); }
 .holo-empty-orbit span:nth-child(1) { inset: 4px; border-style: dashed; animation: orbitSpin 14s linear infinite; }

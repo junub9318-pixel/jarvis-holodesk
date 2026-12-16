@@ -69,6 +69,21 @@ function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
 function pad2(n) { return String(n).padStart(2, '0'); }
 function round1(n) { return Math.round(n * 10) / 10; }
 
+// Korean subject particle helper: josa('머그컵', '을/를') -> '머그컵을'
+function hasBatchim(word) {
+  const chars = Array.from(String(word || '').replace(/[\s.,!?~'"()\[\]{}]+$/g, ''));
+  const last = chars[chars.length - 1];
+  if (!last) return false;
+  const code = last.charCodeAt(0);
+  if (code >= 0xAC00 && code <= 0xD7A3) return (code - 0xAC00) % 28 !== 0;
+  if (/[a-z0-9]/i.test(last)) return !/[aeiou]$/i.test(last);
+  return false;
+}
+function josa(word, pair) {
+  const [withBatchim, withoutBatchim] = String(pair).split('/');
+  return `${word}${hasBatchim(word) ? withBatchim : withoutBatchim}`;
+}
+
 function loadSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -577,7 +592,7 @@ function applyScan(analysis, { announce = true } = {}) {
   if (announce) {
     const hint = state.scanHistory.length >= 2 ? ' 이제 "이제 합쳐보자"라고 말하면 두 사물을 합친 콘셉트를 제안합니다.' : '';
     const sourceText = copy.source === 'demo' ? '샘플 장면에서' : '광학 피드에서';
-    const text = `Yes, sir. ${sourceText} ${copy.name}을(를) 식별했습니다. ${copy.structure} 3D 홀로그램을 띄웠습니다.${hint}`;
+    const text = `Yes, sir. ${sourceText} ${josa(copy.name, '을/를')} 식별했습니다. ${copy.structure} 3D 홀로그램을 띄웠습니다.${hint}`;
     jarvisSay(text);
   }
 }
@@ -682,9 +697,9 @@ async function combineObjects() {
     setScanningUI(false);
     setTicker(`SYNTHESIS COMPLETE · ${synthesis.productName} — ${synthesis.tagline}`);
 
-    let speech = `Yes, sir. ${first.name}와 ${second.name}을 결합한 "${synthesis.productName}" 콘셉트를 완성했습니다. ${synthesis.tagline}. 상세 내용은 OBJECT ANALYSIS 패널에서 확인하실 수 있습니다.`;
+    let speech = `Yes, sir. ${josa(first.name, '와/과')} ${josa(second.name, '을/를')} 결합한 "${synthesis.productName}" 콘셉트를 완성했습니다. ${synthesis.tagline}. 상세 내용은 OBJECT ANALYSIS 패널에서 확인하실 수 있습니다.`;
     if (synthesis.source === 'offline') {
-      speech = `Yes, sir. ${first.name}와 ${second.name}을 결합한 "${synthesis.productName}" 콘셉트를 내장 조합 엔진으로 구상했습니다. ${synthesis.tagline}. Gemini 키를 연결하면 더 정교한 AI 제안을 받을 수 있습니다.`;
+      speech = `Yes, sir. ${josa(first.name, '와/과')} ${josa(second.name, '을/를')} 결합한 "${synthesis.productName}" 콘셉트를 내장 조합 엔진으로 구상했습니다. ${synthesis.tagline}. Gemini 키를 연결하면 더 정교한 AI 제안을 받을 수 있습니다.`;
       if (synthesis.aiError) showToast(`AI 연결 실패로 내장 조합 엔진을 사용했습니다 · ${synthesis.aiError}`, 'warn', 5000);
     }
     jarvisSay(speech);
@@ -1454,9 +1469,14 @@ function boot() {
       camera: state.camera, bridgeOnline: state.bridgeOnline, busy: state.busy, scans: state.scanHistory.length,
       current: state.currentAnalysis?.name || null, synthesis: state.currentSynthesis?.productName || null,
       holoModel: !!state.holo?.hasModel, holoType: state.holo?.currentType || null,
+      holoRotY: state.holo ? Number(state.holo.targetRotY.toFixed(3)) : 0,
+      holoRotX: state.holo ? Number(state.holo.targetRotX.toFixed(3)) : 0,
+      panelOffsets: Object.fromEntries([...state.offsets.entries()].map(([el, off]) => [el.dataset.draggable, { x: Math.round(off.x), y: Math.round(off.y) }])),
       settings: { gemini: !!state.settings.geminiKey, groq: !!state.settings.groqKey, voice: !!state.settings.voice },
       tracking: !!state.tracker, listening: state.listening,
     }),
+    // diagnostic hook used by the automated gesture test (not linked to real camera input)
+    debugHand: (data) => handleHandUpdate(data || {}),
   };
   console.info('[J.A.R.V.I.S.] HOLODESK online — UI ready');
 }
